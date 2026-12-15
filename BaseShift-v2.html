@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BaseShift</title>
+<meta name="claude:search" content="BaseShift is a number system converter for students. Type a value in binary, octal, decimal or hexadecimal and see the other three update instantly, with validation, copy buttons and digit grouping. It looks like a clean, colorful study tool; similar to a base converter. It also shows step-by-step division and place-value work for each conversion, with a step-through mode. It includes timed conversion drills with scoring and a results screen. It saves drill history in the browser with a progress dashboard, and includes a help cheat sheet.">
+<style>
+/* ===== Design tokens (Part 1) ===== */
+:root{--bg:#F6F7FB;--card:#fff;--tx:#1B1F2A;--mu:#5D6578;--bd:#DFE3EE;--c2:#2563EB;--c8:#B45309;--c10:#047857;--c16:#7E22CE;--ok:#15803D;--er:#B91C3C;--ring:#2563EB;--sp:8px;--r:12px;--rf:8px;
+--ft:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--fd:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+--tb:clamp(1rem,.95rem + .25vw,1.125rem);--td:clamp(1.5rem,1.2rem + 1.5vw,2.5rem);
+color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1420;--card:#171D2B;--tx:#E8ECF5;--mu:#A3ADC2;--bd:#2A3347;--c2:#60A5FA;--c8:#FBBF24;--c10:#34D399;--c16:#C084FC;--ok:#4ADE80;--er:#F87171;--ring:#93C5FD;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F1420;--card:#171D2B;--tx:#E8ECF5;--mu:#A3ADC2;--bd:#2A3347;--c2:#60A5FA;--c8:#FBBF24;--c10:#34D399;--c16:#C084FC;--ok:#4ADE80;--er:#F87171;--ring:#93C5FD;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:var(--tb)/1.5 var(--ft);padding-bottom:72px}
+button,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.mu{color:var(--mu)}
+/* ===== Shell ===== */
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:1100px;margin:0 auto;padding:16px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.375rem;letter-spacing:-.01em}
+.mark{display:grid;grid-template-columns:repeat(2,10px);gap:3px}
+.mark i{width:10px;height:10px;border-radius:3px}
+.mark i:nth-child(1){background:var(--c2)}.mark i:nth-child(2){background:var(--c8)}.mark i:nth-child(3){background:var(--c10)}.mark i:nth-child(4){background:var(--c16)}
+.tools{display:flex;gap:8px}
+.btn{min-height:44px;padding:8px 16px;border:1px solid var(--bd);border-radius:var(--rf);background:var(--card);cursor:pointer}
+.btn:hover{border-color:var(--mu)}
+.btn.sm{min-height:44px;padding:4px 14px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;min-height:56px;border:0;background:none;cursor:pointer;font-weight:600;color:var(--mu);border-top:3px solid transparent}
+nav button[aria-current="page"]{color:var(--tx);border-top-color:var(--c2)}
+@media(min-width:768px){nav{position:static;order:2;background:none;border:0;padding:0}nav button{flex:none;min-height:44px;padding:8px 18px;border:0;border-bottom:3px solid transparent}nav button[aria-current="page"]{border-bottom-color:var(--c2)}header{flex-wrap:nowrap}body{padding-bottom:24px}}
+main{max-width:1100px;margin:0 auto;padding:0 16px 24px}
+.view[hidden]{display:none}
+h1{font-size:clamp(1.75rem,1.4rem + 1.5vw,2rem);line-height:1.2;margin:8px 0 4px}
+.lead{max-width:70ch;margin:0 0 16px;color:var(--mu)}
+/* ===== Converter ===== */
+.cards{display:grid;gap:16px;grid-template-columns:1fr}
+@media(min-width:768px){.cards{grid-template-columns:1fr 1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-top:4px solid var(--c);border-radius:var(--r);padding:16px;min-width:0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.top label{color:var(--c);font-size:1.125rem}
+textarea{display:block;width:100%;resize:none;overflow:hidden;word-break:break-all;font-family:var(--fd);font-variant-numeric:tabular-nums;font-size:var(--td);line-height:1.3;padding:8px 12px;border:2px solid var(--bd);border-radius:var(--rf);background:transparent}
+textarea[aria-invalid="true"]{border-color:var(--er)}
+.err{min-height:1.5em;margin:6px 0 0;color:var(--er);font-size:.9375rem}
+.hint{margin:0;font-size:.875rem;color:var(--mu)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0}
+.bar label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.bar input{width:20px;height:20px}
+.empty{padding:12px 16px;border:1px dashed var(--bd);border-radius:var(--rf);color:var(--mu)}
+.ph{padding:32px 16px;text-align:center;border:1px dashed var(--bd);border-radius:var(--r);color:var(--mu)}
+@media(prefers-reduced-motion:no-preference){.flash{animation:fl .15s ease-out}@keyframes fl{from{opacity:.3}to{opacity:1}}}
+.work{margin-top:24px;background:var(--card);border:1px solid var(--bd);border-radius:var(--r);padding:16px}
+.work h2{margin:0 0 8px;font-size:1.375rem}.work h3{font-size:1.125rem;margin:20px 0 8px}
+select{min-height:44px;padding:4px 10px;border:1px solid var(--bd);border-radius:var(--rf);background:var(--card);color:var(--tx);font:inherit;margin-left:8px}
+.sc{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-family:var(--fd);font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--bd)}
+th{font-family:var(--ft);color:var(--mu);font-weight:600}
+tbody tr:nth-child(even){background:rgba(127,127,127,.07)}
+tr.act{background:color-mix(in srgb,var(--c2) 20%,transparent)!important;font-weight:700}
+tr[hidden]{display:none}
+.ex{max-width:70ch;padding-left:24px;margin:8px 0}.ex li{margin:4px 0}.ex li[hidden]{display:none}
+.res{font-size:1.25rem;font-family:var(--fd);margin:16px 0 0}
+.work,#d-res,#d-play{overflow-wrap:anywhere}
+details{margin-top:12px}
+.fs{border:1px solid var(--bd);border-radius:var(--r);padding:12px 16px;margin:0 0 16px;background:var(--card)}
+.chk{display:grid;gap:4px 16px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.chk label{display:flex;align-items:center;gap:8px;min-height:44px}.chk input{width:20px;height:20px}
+.grid3{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:16px}
+.grid3 label{display:flex;flex-direction:column;gap:4px}.grid3 select{margin:0}
+.btn.pri{background:var(--c2);border-color:var(--c2);color:var(--bg);font-weight:600}
+.dcard{max-width:720px;margin:0 auto}
+#d-play,#d-res{background:var(--card);border:1px solid var(--bd);border-radius:var(--r);padding:16px}
+.stat{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;font-variant-numeric:tabular-nums}.stat b{font-size:1.25rem}
+.tbar{height:6px;background:var(--bd);border-radius:3px;overflow:hidden;margin:8px 0 16px}.tbar i{display:block;height:100%;width:100%;background:var(--c2)}
+.q{font-size:clamp(1.25rem,1rem + 1.5vw,1.75rem);margin:12px 0}.qv{font-family:var(--fd);font-weight:700;color:var(--c2);word-break:break-all}
+.ans{width:100%;font-family:var(--fd);font-size:var(--td);padding:8px 12px;border:2px solid var(--bd);border-radius:var(--rf);background:transparent;color:var(--tx)}
+.fb{min-height:1.75em;font-size:1.125rem;font-weight:600;margin:8px 0}.fb.ok{color:var(--ok)}.fb.no{color:var(--er)}
+.tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:16px 0}.tile{border:1px solid var(--bd);border-radius:var(--rf);padding:12px}.tile b{display:block;font-size:1.5rem}
+@media(min-width:1100px){#d-res .cols{display:grid;grid-template-columns:1fr 1fr;gap:24px}.dcard,#d-play,#d-res{max-width:720px}#d-res{max-width:1000px}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bars{display:flex;align-items:flex-end;gap:6px;height:170px;padding:8px 0;border-bottom:1px solid var(--bd)}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;font-size:.8125rem;font-variant-numeric:tabular-nums}
+.col i{display:block;width:100%;max-width:48px;background:var(--c10);border-radius:4px 4px 0 0}
+.pnote{padding:12px 16px;border:1px solid var(--er);border-radius:var(--rf);margin-bottom:16px}
+summary{cursor:pointer;padding:10px 0}
+dl{margin:0}dt{font-weight:700;margin-top:10px}dd{margin:0;max-width:70ch;color:var(--mu)}
+.hp{margin-bottom:16px}.hp h2{margin-top:0}.hp ul{max-width:70ch;padding-left:20px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>BaseShift</div>
+  <nav aria-label="Main">
+    <button type="button" data-v="converter" aria-current="page">Converter</button>
+    <button type="button" data-v="drill" aria-current="false">Drill</button>
+    <button type="button" data-v="progress" aria-current="false">Progress</button>
+  </nav>
+  <div class="tools">
+    <button class="btn" type="button" data-v="help">Help</button>
+    <button class="btn" type="button" id="theme">Theme</button>
+  </div>
+</header>
+<main>
+  <section class="view" id="v-converter">
+    <h1>Convert between number systems</h1>
+    <p class="lead">Type in any box and the other three update as you go. Accepts 0b, 0o and 0x prefixes, spaces and underscores, up to 64 bits.</p>
+    <div class="cards" id="cards"></div>
+    <div class="bar">
+      <label><input type="checkbox" id="grp"> Group digits (binary by 4, hex by 2)</label>
+      <button class="btn" type="button" id="clr">Clear all</button>
+    </div>
+    <p class="empty" id="empty">Not sure where to start? <button class="btn sm" type="button" id="ex">Try 156 in Decimal</button></p>
+    <section class="work" aria-labelledby="wh">
+      <h2 id="wh">Show your work</h2>
+      <div class="bar"><label>Convert to <select id="wt"><option value="2">Binary</option><option value="8">Octal</option><option value="10">Decimal</option><option value="16">Hexadecimal</option></select></label><label id="shl" hidden><input type="checkbox" id="sh"> Use the grouping shortcut</label></div>
+      <div class="bar" id="wctl" hidden><button class="btn sm" type="button" id="wst">Step through</button><button class="btn sm" type="button" id="wbk">Back</button><button class="btn sm" type="button" id="wnx">Next</button><button class="btn sm" type="button" id="wal">Show all</button></div>
+      <div id="wbody" aria-live="polite"></div>
+    </section>
+  </section>
+  <section class="view" id="v-drill" hidden>
+    <h1>Drill</h1>
+    <div id="d-setup" class="dcard">
+      <p class="lead">Convert by hand against the clock. Wrong answers cost nothing, and you can open the worked solution for any miss.</p>
+      <fieldset class="fs"><legend>Conversions</legend><div class="chk" id="d-types"></div></fieldset>
+      <div class="grid3">
+        <label>Difficulty<select id="d-diff"><option value="easy">Easy (0 to 15)</option><option value="medium" selected>Medium (16 to 255)</option><option value="hard">Hard (256 to 4095)</option><option value="expert">Expert (4096 to 65535)</option></select></label>
+        <label>Timer<select id="d-time"><option value="60">60 seconds</option><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="0">Practice (no timer)</option></select></label>
+        <label>Questions<select id="d-lim"><option value="0">Until time ends</option><option value="10">10 questions</option><option value="20">20 questions</option><option value="50">50 questions</option></select></label>
+      </div>
+      <p class="err" id="d-serr" role="status"></p>
+      <button class="btn pri" type="button" id="d-start">Start drill</button>
+    </div>
+    <div id="d-play" class="dcard" hidden>
+      <div class="stat"><span>Time <b id="d-clock">0:00</b></span><span>Correct <b id="d-ok">0</b></span><span>Streak <b id="d-streak">0</b></span><span>Score <b id="d-score">0</b></span></div>
+      <div class="tbar" aria-hidden="true"><i id="d-bar"></i></div>
+      <p class="q" id="d-q" aria-live="polite"></p>
+      <input class="ans" id="d-in" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer">
+      <p class="fb" id="d-fb" role="status"></p>
+      <div class="bar"><button class="btn pri" type="button" id="d-sub">Submit</button><button class="btn" type="button" id="d-skip">Skip</button><button class="btn" type="button" id="d-end">End drill</button></div>
+      <div id="d-work"></div>
+    </div>
+    <div id="d-res" hidden></div>
+  </section>
+  <section class="view" id="v-progress" hidden><h1>Progress</h1><div id="p-body"></div></section>
+  <section class="view" id="v-help" hidden>
+    <h1>Help</h1>
+    <div class="work hp"><h2>Digits 0 to 15</h2><div class="sc"><table id="h-tab"></table></div></div>
+    <div class="work hp"><h2>Powers to know</h2><p>Powers of 2</p><p id="h-p2" style="font-family:var(--fd)"></p><p>Powers of 16</p><p id="h-p16" style="font-family:var(--fd)"></p></div>
+    <div class="work hp"><h2>The three methods</h2><ul>
+      <li><b>Repeated division.</b> To convert from decimal, divide by the target base, note the remainder, repeat with the quotient until it reaches 0, then read the remainders from bottom to top.</li>
+      <li><b>Place values.</b> To convert to decimal, multiply each digit by the base raised to its position (counting from 0 on the right) and add the products.</li>
+      <li><b>Bit grouping.</b> Between binary, octal and hex, group bits in threes (octal) or fours (hex) from the right, padding with leading zeros, and read each group as one digit.</li></ul></div>
+    <div class="work hp"><h2>Glossary</h2><dl>
+      <dt>Base</dt><dd>How many different digits a number system uses.</dd>
+      <dt>Digit</dt><dd>One symbol in a number, such as 7 or C.</dd>
+      <dt>Place value</dt><dd>What a digit is worth because of where it sits.</dd>
+      <dt>Bit</dt><dd>A single binary digit, 0 or 1.</dd>
+      <dt>Nibble</dt><dd>Four bits, which is exactly one hex digit.</dd>
+      <dt>Byte</dt><dd>Eight bits, which is two hex digits.</dd>
+      <dt>Most significant digit</dt><dd>The leftmost digit, worth the most.</dd>
+      <dt>Least significant digit</dt><dd>The rightmost digit, worth the least.</dd></dl></div>
+  </section>
+</main>
+<script>
+/* ===== Conversion engine ===== */
+const BASES=[2,8,10,16],NAME={2:"Binary",8:"Octal",10:"Decimal",16:"Hexadecimal"},
+ALLOWED={2:"0 and 1",8:"0 to 7",10:"0 to 9",16:"0 to 9 and A to F"},
+DIG="0123456789ABCDEF",PRE={2:"0B",8:"0O",16:"0X"},LIM=2n**64n;
+function parse(raw,b){
+  let s=raw.toUpperCase().replace(/[\s_]/g,"");
+  if(PRE[b]&&s.startsWith(PRE[b]))s=s.slice(2);
+  if(!s)return{empty:true};
+  for(const c of s){const v=DIG.indexOf(c);if(v<0||v>=b)return{err:NAME[b]+" only uses "+ALLOWED[b]+". Remove “"+c+"”."}}
+  let n=0n;for(const c of s)n=n*BigInt(b)+BigInt(DIG.indexOf(c));
+  if(n>=LIM)return{err:"That is above the 64-bit limit (18,446,744,073,709,551,615). Enter a smaller number."};
+  return{n};
+}
+const fmt=(n,b)=>n.toString(b).toUpperCase();
+const group=(s,k)=>s.replace(new RegExp("\\B(?=(\\w{"+k+"})+$)","g")," ");
+
+/* ===== UI: converter ===== */
+const $=s=>document.querySelector(s),F={},E={};
+let state={b:10,n:null};
+const fit=t=>{t.style.height="auto";t.style.height=t.scrollHeight+"px"};
+BASES.forEach(b=>{
+  $("#cards").insertAdjacentHTML("beforeend",
+  `<section class="card" style="--c:var(--c${b})"><div class="top"><label for="f${b}"><b>${NAME[b]}</b> <span class="mu">base ${b}</span></label><button class="btn sm" type="button" data-copy="${b}">Copy</button></div>
+  <textarea id="f${b}" rows="1" inputmode="${b===10?"numeric":"text"}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="e${b} h${b}"></textarea>
+  <p class="err" id="e${b}" role="status"></p><p class="hint" id="h${b}">Digits: ${ALLOWED[b]}</p></section>`);
+  F[b]=$("#f"+b);E[b]=$("#e"+b);
+  F[b].addEventListener("keydown",e=>{if(e.key==="Enter")e.preventDefault()});
+  F[b].addEventListener("input",()=>{
+    fit(F[b]);
+    const r=parse(F[b].value,b);
+    if(r.err){E[b].textContent="⚠ "+r.err;F[b].setAttribute("aria-invalid","true");return}
+    E[b].textContent="";F[b].removeAttribute("aria-invalid");
+    state={b,n:r.empty?null:r.n};render();
+  });
+});
+function render(){
+  const g=$("#grp").checked;
+  BASES.forEach(b=>{
+    if(b===state.b)return;
+    let v=state.n===null?"":fmt(state.n,b);
+    if(g&&b===2)v=group(v,4);if(g&&b===16)v=group(v,2);
+    E[b].textContent="";F[b].removeAttribute("aria-invalid");
+    if(F[b].value!==v){F[b].value=v;fit(F[b]);F[b].classList.remove("flash");void F[b].offsetWidth;F[b].classList.add("flash")}
+  });
+  $("#empty").hidden=state.n!==null;work(true);
+}
+$("#grp").addEventListener("change",render);
+$("#clr").addEventListener("click",()=>{BASES.forEach(b=>{F[b].value="";E[b].textContent="";F[b].removeAttribute("aria-invalid");fit(F[b])});state={b:10,n:null};$("#empty").hidden=false;work(true);F[10].focus()});
+$("#ex").addEventListener("click",()=>{F[10].value="156";F[10].dispatchEvent(new Event("input"))});
+document.querySelectorAll("[data-copy]").forEach(btn=>btn.addEventListener("click",async()=>{
+  const t=F[btn.dataset.copy].value.replace(/\s/g,"");
+  const done=m=>{const o=btn.textContent;btn.textContent=m;setTimeout(()=>btn.textContent="Copy",1200)};
+  if(!t)return done("Nothing to copy");
+  try{await navigator.clipboard.writeText(t);done("Copied")}
+  catch(e){try{const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove();done("Copied")}catch(e2){done("Copy failed")}}
+}));
+
+/* ===== Step generators (pure: return data, no DOM) ===== */
+const SUB={2:"₂",8:"₈",10:"₁₀",16:"₁₆"},KB={2:1,8:3,16:4};
+function expandSteps(s,b,title){
+  let tot=0n;const parts=[],rows=[];
+  [...s].forEach((c,i)=>{const pos=s.length-1-i,v=DIG.indexOf(c),p=BigInt(b)**BigInt(pos),pr=BigInt(v)*p;tot+=pr;parts.push(pr);
+    rows.push({c:[c+(v>9?" = "+v:""),pos,b+"^"+pos+" = "+p,v+" × "+p+" = <b>"+pr+"</b>"],t:`Digit ${c}${v>9?" stands for "+v:""} is in position ${pos}, so it is worth ${v} × ${p} = ${pr}.`})});
+  return{title,head:["Digit","Position","Base^Position","Product"],rows,foot:"Add the products: "+parts.join(" + ")+" = <b>"+tot+"</b>."};
+}
+function divideSteps(n,b,title){
+  const rows=[],bb=BigInt(b);let q=n,i=1;
+  while(q>0n){const r=q%bb,nq=q/bb,d=DIG[Number(r)];
+    rows.push({c:[i,q+" ÷ "+b,nq,"<b>"+r+(r>9n?" → "+d:"")+"</b>"],t:`Divide ${q} by ${b}. The quotient is ${nq} and the remainder is ${r}${r>9n?", written "+d:""}.`});q=nq;i++}
+  return{title,head:["Step","Division","Quotient","Remainder"],rows,foot:"Read the remainders from bottom to top (↑): <b>"+fmt(n,b)+"</b>."};
+}
+function groupSteps(s,from,to,out){
+  const blocks=[];let bits=s;
+  if(from!==2){
+    const rows=[...s].map(c=>{const g=DIG.indexOf(c).toString(2).padStart(KB[from],"0");return{c:[c,g],t:`Write ${c} as ${KB[from]} bits: ${g}.`,g}});
+    blocks.push({title:"Step 1: Write each digit as "+KB[from]+" bits",head:["Digit","Bits"],rows,foot:to===2?"Join the bits and drop leading zeros: <b>"+out+"</b>.":""});
+    bits=rows.map(r=>r.g).join("");
+  }
+  if(to!==2){
+    const k=KB[to],pad=bits.padStart(Math.ceil(bits.length/k)*k,"0"),pn=pad.length-bits.length;
+    const rows=pad.match(new RegExp(".{"+k+"}","g")).map(g=>{const d=parseInt(g,2).toString(16).toUpperCase();return{c:[g,d],t:`${g} is ${d}.`}});
+    blocks.push({title:(from!==2?"Step 2: ":"Step 1: ")+"Group the bits in sets of "+k+" from the right"+(pn?", adding "+pn+" leading zero"+(pn>1?"s":""):""),head:["Group","Digit"],rows,foot:""});
+  }
+  return blocks;
+}
+function build(n,from,to,short){
+  const s=fmt(n,from);
+  if(short)return groupSteps(s,from,to,fmt(n,to));
+  const two=from!==10&&to!==10,b=[];
+  if(from!==10)b.push(expandSteps(s,from,two?"Stage 1: Convert to decimal with place values":"Place values: add up what each digit is worth"));
+  if(to!==10)b.push(divideSteps(n,to,two?"Stage 2: Convert decimal to "+NAME[to].toLowerCase()+" by repeated division":"Repeated division by "+to));
+  return b;
+}
+
+/* ===== UI: Show Your Work ===== */
+const WT=$("#wt"),WB=$("#wbody"),wk={shown:Infinity,tot:0};
+const refHTML='<details><summary>Bit pattern reference</summary><p style="font-family:var(--fd)">'+Array.from({length:16},(_,i)=>i.toString(2).padStart(4,"0")+" = "+i.toString(16).toUpperCase()).join(" &nbsp; ")+"</p></details>";
+function renderWork(blocks,n,from,to,shown){
+  let i=0,h="";const tot=blocks.reduce((a,b)=>a+b.rows.length,0);
+  blocks.forEach(bk=>{const st=i;
+    h+=`<h3>${bk.title}</h3><div class="sc"><table><thead><tr>${bk.head.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>`;
+    bk.rows.forEach((r,j)=>{const k=st+j;h+=`<tr${k>=shown?" hidden":""}${k===shown-1?' class="act"':""}>${r.c.map(x=>`<td>${x}</td>`).join("")}</tr>`});
+    h+='</tbody></table></div><ol class="ex">'+bk.rows.map((r,j)=>`<li${st+j>=shown?" hidden":""}>${r.t}</li>`).join("")+"</ol>";
+    i+=bk.rows.length;if(bk.foot&&shown>=i)h+=`<p>${bk.foot}</p>`;
+  });
+  h+=shown>=tot?`<p class="res">${fmt(n,from)}${SUB[from]} = <b>${fmt(n,to)}${SUB[to]}</b></p>`:`<p class="mu">Step ${shown} of ${tot}</p>`;
+  return{h,tot};
+}
+function work(reset){
+  if(reset)wk.shown=Infinity;
+  const from=state.b,n=state.n;
+  [...WT.options].forEach(o=>o.disabled=+o.value===from);
+  if(+WT.value===from)WT.value=from===10?2:10;
+  const to=+WT.value,can=[2,8,16].includes(from)&&[2,8,16].includes(to);
+  $("#shl").hidden=!can;
+  $("#wctl").hidden=n===null||n===0n;
+  if(n===null){WB.innerHTML='<p class="empty">Enter a number above to see the steps.</p>';return}
+  if(n===0n){WB.innerHTML='<p class="res">Zero is zero in every base: 0 = <b>0</b></p>';return}
+  const short=can&&$("#sh").checked,r=renderWork(build(n,from,to,short),n,from,to,wk.shown);
+  wk.tot=r.tot;WB.innerHTML=r.h+(short?refHTML:"");
+}
+$("#wst").addEventListener("click",()=>{wk.shown=1;work()});
+$("#wnx").addEventListener("click",()=>{wk.shown=Math.min(wk.tot,(wk.shown===Infinity?0:wk.shown)+1);work()});
+$("#wbk").addEventListener("click",()=>{wk.shown=Math.max(1,(wk.shown===Infinity?wk.tot:wk.shown)-1);work()});
+$("#wal").addEventListener("click",()=>{wk.shown=Infinity;work()});
+WT.addEventListener("change",()=>work(true));
+$("#sh").addEventListener("change",()=>work(true));
+work(true);
+
+/* ===== Drill: pure logic (questions, checking, scoring) ===== */
+const DIFF={easy:[0,15],medium:[16,255],hard:[256,4095],expert:[4096,65535]},
+PAIRS=[[10,2],[2,10],[10,8],[8,10],[10,16],[16,10],[2,16],[16,2],[2,8],[8,2]],
+esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function pickQuestion(types,lo,hi,seen){
+  if(seen.size>=hi-lo+1)seen.clear();
+  let v,t=0;do{v=lo+Math.floor(Math.random()*(hi-lo+1))}while(seen.has(v)&&++t<60);
+  seen.add(v);const p=types[Math.floor(Math.random()*types.length)];
+  return{from:p[0],to:p[1],n:BigInt(v)};
+}
+const checkAnswer=(raw,n,to)=>{const r=parse(raw,to);return !r.err&&!r.empty&&r.n===n};
+const scoreFor=(ok,s)=>ok?10+(s<5?5:s<10?3:s<15?1:0):0;
+const mmss=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+function summarize(d){const a=d.right+d.wrong;return{answered:a,acc:a?Math.round(100*d.right/a):0,avg:d.times.length?d.times.reduce((x,y)=>x+y,0)/d.times.length:0}}
+
+/* ===== Drill: UI ===== */
+const $d=id=>$("#d-"+id);let D=null,last=null;
+$d("types").innerHTML=PAIRS.map((p,i)=>`<label><input type="checkbox" value="${i}"${i<2?" checked":""}> ${NAME[p[0]]} to ${NAME[p[1]]}</label>`).join("");
+function startDrill(set){
+  last=set;
+  D={types:set.types,lo:set.lo,hi:set.hi,dur:set.dur,lim:set.lim,queue:set.queue?[...set.queue]:null,seen:new Set(),right:0,wrong:0,skip:0,streak:0,best:0,pts:0,times:[],fast:null,by:{},missed:[],wait:false,done:false,end:set.dur?Date.now()+set.dur*1000:0};
+  $d("setup").hidden=true;$d("res").hidden=true;$d("play").hidden=false;
+  $d("fb").textContent="";$d("fb").className="fb";$d("work").innerHTML="";
+  D.tm=setInterval(tick,250);tick();stats();nextQ();
+}
+function stats(){$d("ok").textContent=D.right;$d("streak").textContent=D.streak;$d("score").textContent=D.pts}
+function tick(){
+  if(!D||D.done)return;
+  if(!D.dur){$d("clock").textContent="Practice";$d("bar").style.width="100%";return}
+  const ms=D.end-Date.now();
+  $d("clock").textContent=mmss(Math.max(0,Math.ceil(ms/1000)));
+  const sl=Math.ceil(ms/1000);if((sl===30||sl===10)&&D.said!==sl){D.said=sl;say(sl+" seconds left")}
+  $d("bar").style.width=Math.max(0,100*ms/(D.dur*1000))+"%";
+  if(ms<=0){if(!D.wait&&$d("in").value.trim())submit();finish()}
+}
+function nextQ(){
+  if(D.queue){if(!D.queue.length)return finish();D.q=D.queue.shift()}else D.q=pickQuestion(D.types,D.lo,D.hi,D.seen);
+  const q=D.q;D.qs=Date.now();D.wait=false;
+  $d("q").innerHTML=`Convert <span class="qv">${fmt(q.n,q.from)}${SUB[q.from]}</span> to ${NAME[q.to].toLowerCase()}.`;
+  const i=$d("in");i.value="";i.inputMode=q.to===10?"numeric":"text";i.focus();$d("sub").textContent="Submit";
+}
+function submit(){
+  if(!D||D.done)return;
+  const fb=$d("fb");
+  if(D.wait){fb.textContent="";fb.className="fb";$d("work").innerHTML="";return nextQ()}
+  const val=$d("in").value;
+  if(!val.trim()){fb.className="fb no";fb.textContent="Type an answer or press Skip.";return}
+  $d("work").innerHTML="";
+  const q=D.q,ok=checkAnswer(val,q.n,q.to),secs=(Date.now()-D.qs)/1000,key=q.from+">"+q.to,b=D.by[key]=D.by[key]||{a:0,c:0,s:0};
+  D.times.push(secs);b.a++;
+  if(ok){
+    D.right++;D.streak++;D.best=Math.max(D.best,D.streak);b.c++;
+    const p=scoreFor(true,secs);D.pts+=p;D.fast=D.fast===null?secs:Math.min(D.fast,secs);
+    fb.className="fb ok";fb.textContent="✓ Correct! +"+p+" points";
+  }else{
+    D.wrong++;D.streak=0;D.missed.push({from:q.from,to:q.to,n:q.n,mine:val});
+    fb.className="fb no";
+    fb.innerHTML=`✗ Not quite. The answer is <span style="font-family:var(--fd)">${fmt(q.n,q.to)}</span>. <button class="btn sm" type="button" id="d-sw">Show the work</button>`;
+    $("#d-sw").addEventListener("click",()=>{$d("work").innerHTML=q.n===0n?"<p>Zero is zero in every base.</p>":renderWork(build(q.n,q.from,q.to,false),q.n,q.from,q.to,Infinity).h});
+  }
+  stats();
+  if(D.lim&&D.right+D.wrong+D.skip>=D.lim)return finish();
+  if(ok)nextQ();else{D.wait=true;$d("sub").textContent="Next question"}
+}
+function skip(){
+  if(!D||D.done)return;
+  if(D.wait)return submit();
+  const q=D.q,key=q.from+">"+q.to,b=D.by[key]=D.by[key]||{a:0,c:0,s:0};
+  D.skip++;b.s++;$d("fb").textContent="";$d("fb").className="fb";$d("work").innerHTML="";
+  if(D.lim&&D.right+D.wrong+D.skip>=D.lim)return finish();
+  nextQ();
+}
+function resultsHTML(d){
+  const s=summarize(d),keys=Object.keys(d.by);
+  let w=null;keys.forEach(k=>{const x=d.by[k];if(x.a&&(w===null||x.c/x.a<d.by[w].c/d.by[w].a))w=k});
+  const wn=w&&d.by[w].c<d.by[w].a?w.split(">").map(Number):null;
+  const msg=!s.answered?"No answers this time. Wrong answers cost nothing, so give it a try.":s.acc>=90?"Excellent work. Try a harder level next.":s.acc>=70?"Solid. Review the missed questions below.":"Keep practicing. The worked solutions below show each method.";
+  const t=(l,v)=>`<div class="tile">${l}<b>${v}</b></div>`;
+  const rows=keys.map(k=>{const p=k.split(">"),x=d.by[k];return`<tr><td>${NAME[p[0]]} to ${NAME[p[1]]}</td><td>${x.c}</td><td>${x.a}</td><td>${x.s}</td></tr>`}).join("");
+  const miss=d.missed.map(m=>`<details><summary>${fmt(m.n,m.from)}${SUB[m.from]} to ${NAME[m.to].toLowerCase()}: you answered ${esc(m.mine)}, correct is ${fmt(m.n,m.to)}</summary>${m.n===0n?"<p>Zero is zero in every base.</p>":renderWork(build(m.n,m.from,m.to,false),m.n,m.from,m.to,Infinity).h}</details>`).join("");
+  return`<h2>Results</h2><p>${msg}${wn?" Weakest: "+NAME[wn[0]]+" to "+NAME[wn[1]]+".":""}</p>
+  <div class="tiles">${t("Accuracy",s.acc+"%")}${t("Score",d.pts)}${t("Correct",d.right)}${t("Wrong",d.wrong)}${t("Skipped",d.skip)}${t("Average time",s.answered?s.avg.toFixed(1)+" s":"-")}${t("Fastest correct",d.fast===null?"-":d.fast.toFixed(1)+" s")}${t("Longest streak",d.best)}</div>
+  <div class="cols"><div><h3>By conversion</h3>${rows?`<div class="sc"><table><thead><tr><th>Type</th><th>Correct</th><th>Answered</th><th>Skipped</th></tr></thead><tbody>${rows}</tbody></table></div>`:"<p class=\"mu\">Nothing answered yet.</p>"}</div>
+  <div><h3>Missed questions</h3>${miss||"<p class=\"mu\">No misses. Nice.</p>"}</div></div>
+  <div class="bar"><button class="btn pri" type="button" id="d-r1">Retry same settings</button>${d.missed.length?'<button class="btn" type="button" id="d-r2">Retry missed only</button>':""}<button class="btn" type="button" id="d-r3">Change settings</button></div>`;
+}
+function finish(){
+  if(!D||D.done)return;
+  D.done=true;clearInterval(D.tm);
+  $d("play").hidden=true;$d("res").hidden=false;$d("res").innerHTML=resultsHTML(D);saveDrill(D);say("Drill finished. Accuracy "+summarize(D).acc+" percent.");
+  const d=D;
+  $("#d-r1").addEventListener("click",()=>startDrill(last));
+  const r2=$("#d-r2");if(r2)r2.addEventListener("click",()=>startDrill({types:[],lo:0,hi:0,dur:0,lim:0,queue:d.missed.map(m=>({from:m.from,to:m.to,n:m.n}))}));
+  $("#d-r3").addEventListener("click",()=>{$d("res").hidden=true;$d("setup").hidden=false});
+}
+$d("start").addEventListener("click",()=>{
+  const types=[...document.querySelectorAll("#d-types input:checked")].map(c=>PAIRS[+c.value]);
+  if(!types.length){$d("serr").textContent="⚠ Pick at least one conversion to practice.";return}
+  $d("serr").textContent="";
+  const df=DIFF[$d("diff").value];
+  startDrill({types,lo:df[0],hi:df[1],dur:+$d("time").value,lim:+$d("lim").value,queue:null});
+});
+$d("sub").addEventListener("click",submit);
+$d("skip").addEventListener("click",skip);
+$d("end").addEventListener("click",finish);
+$d("in").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();submit()}});
+
+/* ===== Announcements (screen readers) ===== */
+document.body.insertAdjacentHTML("beforeend",'<div class="sr" id="sr" role="status" aria-live="polite"></div>');
+function say(m){const s=$("#sr");s.textContent="";setTimeout(()=>{s.textContent=m},50)}
+
+/* ===== Storage: drill history ===== */
+const HK="baseshift.history";let hist=[],canSave=true,askReset=false;
+try{const raw=localStorage.getItem(HK);if(raw){const p=JSON.parse(raw);if(Array.isArray(p))hist=p;else canSave=false}}catch(e){canSave=false}
+function persist(){if(!canSave)return;try{localStorage.setItem(HK,JSON.stringify(hist.slice(-100)))}catch(e){canSave=false}}
+function saveDrill(d){
+  const s=summarize(d);if(!s.answered)return;
+  hist.push({t:Date.now(),acc:s.acc,right:d.right,wrong:d.wrong,skip:d.skip,pts:d.pts,avg:s.avg,fast:d.fast,best:d.best,by:d.by});
+  persist();
+}
+
+/* ===== UI: Progress ===== */
+function renderProgress(){
+  const el=$("#p-body"),note=canSave?"":'<p class="pnote" role="status">Saved history could not be read or stored in this browser. Drills still work, but results last only for this visit.</p>';
+  if(!hist.length){el.innerHTML=note+'<p class="empty">No drills yet. Finish one in the Drill tab and your results appear here.</p>';return}
+  const sum=f=>hist.reduce((a,h)=>a+f(h),0),R=sum(h=>h.right),A=R+sum(h=>h.wrong),avgs=hist.map(h=>h.avg).filter(x=>x>0);
+  const t=(l,v)=>`<div class="tile">${l}<b>${v}</b></div>`,rec=hist.slice(-10),agg={};
+  hist.forEach(h=>Object.entries(h.by).forEach(([k,x])=>{const g=agg[k]=agg[k]||{a:0,c:0};g.a+=x.a;g.c+=x.c}));
+  const ks=Object.keys(agg).filter(k=>agg[k].a).sort((a,b)=>agg[b].c/agg[b].a-agg[a].c/agg[a].a),nm=k=>k.split(">").map(x=>NAME[x]).join(" to ");
+  const rows=ks.map(k=>`<tr><td>${nm(k)}</td><td>${Math.round(100*agg[k].c/agg[k].a)}%</td><td>${agg[k].c} of ${agg[k].a}</td></tr>`).join("");
+  el.innerHTML=note+`<div class="tiles">${t("Drills",hist.length)}${t("Questions answered",A)}${t("Overall accuracy",(A?Math.round(100*R/A):0)+"%")}${t("Best score",Math.max(...hist.map(h=>h.pts)))}${t("Longest streak",Math.max(...hist.map(h=>h.best)))}${t("Fastest average",avgs.length?Math.min(...avgs).toFixed(1)+" s":"-")}</div>
+  <h2>Accuracy, last ${rec.length} drill${rec.length>1?"s":""}</h2>
+  <div class="bars" role="img" aria-label="Accuracy of recent drills, oldest to newest: ${rec.map(h=>h.acc+" percent").join(", ")}">${rec.map(h=>`<div class="col"><span>${h.acc}%</span><i style="height:${Math.max(4,h.acc*1.1)}px"></i></div>`).join("")}</div>
+  <p class="mu">Oldest on the left, newest on the right.</p>
+  <h2>By conversion</h2>${ks.length>1?`<p>Strongest: ${nm(ks[0])}. Weakest: ${nm(ks[ks.length-1])}.</p>`:""}
+  <div class="sc"><table><thead><tr><th>Conversion</th><th>Accuracy</th><th>Correct</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <div class="bar">${askReset?'<span>Delete all saved history?</span><button class="btn" type="button" id="p-yes">Yes, delete</button><button class="btn" type="button" id="p-no">Cancel</button>':'<button class="btn" type="button" id="p-reset">Reset progress</button>'}</div>`;
+  const on=(id,f)=>{const x=$(id);if(x)x.addEventListener("click",f)};
+  on("#p-reset",()=>{askReset=true;renderProgress()});
+  on("#p-no",()=>{askReset=false;renderProgress()});
+  on("#p-yes",()=>{hist=[];try{localStorage.removeItem(HK);canSave=true}catch(e){}askReset=false;renderProgress()});
+}
+
+/* ===== UI: Help ===== */
+$("#h-tab").innerHTML="<thead><tr><th>Decimal</th><th>Binary</th><th>Octal</th><th>Hex</th></tr></thead><tbody>"+Array.from({length:16},(_,i)=>`<tr><td>${i}</td><td>${i.toString(2).padStart(4,"0")}</td><td>${i.toString(8)}</td><td>${i.toString(16).toUpperCase()}</td></tr>`).join("")+"</tbody>";
+$("#h-p2").textContent=Array.from({length:17},(_,i)=>"2^"+i+" = "+2**i).join(",  ");
+$("#h-p16").textContent=Array.from({length:5},(_,i)=>"16^"+i+" = "+16**i).join(",  ");
+
+/* ===== UI: tabs and theme ===== */
+function show(v){if(v==="progress")renderProgress();
+  document.querySelectorAll(".view").forEach(e=>e.hidden=e.id!=="v-"+v);
+  document.querySelectorAll("nav [data-v]").forEach(t=>t.setAttribute("aria-current",t.dataset.v===v?"page":"false"));
+}
+document.querySelectorAll("[data-v]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.v)));
+$("#theme").addEventListener("click",()=>{
+  const d=document.documentElement,cur=d.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+  d.dataset.theme=cur==="dark"?"light":"dark";
+});
+</script>
+</body>
+</html>
